@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Face Tracker</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #000;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #face-container {
+      width: 600px;
+      height: 600px;
+      position: relative;
+    }
+
+    #face-container img {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 600px;
+      height: 600px;
+      object-fit: cover;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    #face-container img.active {
+      opacity: 1;
+    }
+
+    /* The hover-detection overlay sits on top of everything */
+    #hover-zone {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 600px;
+      height: 600px;
+      z-index: 10;
+      cursor: none;
+    }
+  </style>
+</head>
+<body>
+
+<div id="face-container">
+  <img id="img-left"    src="left.jpeg"    alt="" />
+  <img id="img-right"   src="right.jpg"   alt="" />
+  <img id="img-up"      src="up.jpg"      alt="" />
+  <img id="img-down"    src="down.jpg"    alt="" />
+  <img id="img-center1" src="center1.jpeg" alt="" />
+  <img id="img-center2" src="center2.jpeg" alt="" />
+  <div id="hover-zone"></div>
+</div>
+
+<script>
+  const imgLeft    = document.getElementById('img-left');
+  const imgRight   = document.getElementById('img-right');
+  const imgUp      = document.getElementById('img-up');
+  const imgDown    = document.getElementById('img-down');
+  const imgCenter1 = document.getElementById('img-center1');
+  const imgCenter2 = document.getElementById('img-center2');
+  const hoverZone  = document.getElementById('hover-zone');
+
+  const allImgs = [imgLeft, imgRight, imgUp, imgDown, imgCenter1, imgCenter2];
+
+  let centerInterval = null;
+  let centerTick = 0;
+  let isOverFace = false;
+  let currentZone = null;
+
+  function showOnly(img) {
+    allImgs.forEach(el => el.classList.remove('active'));
+    img.classList.add('active');
+  }
+
+  // Always starts with center2 (80% = 1600ms), then center1 (20% = 400ms), repeat
+  function startCenter() {
+    stopCenter();
+    function tick() {
+      showOnly(imgCenter2);
+      centerInterval = setTimeout(() => {
+        showOnly(imgCenter1);
+        centerInterval = setTimeout(tick, 400);
+      }, 1600);
+    }
+    tick();
+  }
+
+  function stopCenter() {
+    clearTimeout(centerInterval);
+    centerInterval = null;
+  }
+
+  function getZone(x) {
+    const w = window.innerWidth;
+    if (x < w / 3)         return 'left';
+    if (x > (2 * w) / 3)  return 'right';
+    return 'middle';
+  }
+
+  // Mouse tracking across the whole viewport (left / right / up / down)
+  document.addEventListener('mousemove', e => {
+    const x = e.clientX;
+    const y = e.clientY;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+
+    let zone;
+    if (x < w / 3)        zone = 'left';
+    else if (x > 2*w / 3) zone = 'right';
+    else if (y < h / 3)   zone = 'up';
+    else if (y > 2*h / 3) zone = 'down';
+    else                   zone = 'center';
+
+    console.log('zone:', zone, '| x:', x, '| y:', y);
+
+    if (zone === currentZone) return;
+    currentZone = zone;
+
+    // If cursor is over the face, center logic owns the display
+    if (isOverFace) return;
+
+    stopCenter();
+    if (zone === 'left')   showOnly(imgLeft);
+    else if (zone === 'right') showOnly(imgRight);
+    else if (zone === 'up')    showOnly(imgUp);
+    else if (zone === 'down')  showOnly(imgDown);
+    // zone === 'center' but not over face: show nothing / keep last
+  });
+
+  // Center alternating: only while cursor is physically over the face element
+  hoverZone.addEventListener('mouseenter', () => {
+    isOverFace = true;
+    stopCenter();
+    startCenter();
+  });
+
+  hoverZone.addEventListener('mouseleave', () => {
+    isOverFace = false;
+    stopCenter();
+    // Re-apply the current directional zone
+    if (currentZone === 'left')       showOnly(imgLeft);
+    else if (currentZone === 'right') showOnly(imgRight);
+    else if (currentZone === 'up')    showOnly(imgUp);
+    else if (currentZone === 'down')  showOnly(imgDown);
+    else allImgs.forEach(el => el.classList.remove('active'));
+  });
+
+  // Click: flash center1.jpeg for 1s then resume normal alternating
+  hoverZone.addEventListener('click', () => {
+    stopCenter();
+    centerInterval = null;
+    showOnly(imgCenter1);
+    centerInterval = setTimeout(() => {
+      centerInterval = null;
+      startCenter();
+    }, 1000);
+  });
+
+  // Start with left shown as default visible image
+  showOnly(imgLeft);
+</script>
+
+</body>
+</html>
